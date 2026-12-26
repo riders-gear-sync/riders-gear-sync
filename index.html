@@ -1,0 +1,1671 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Riders Gear Sync — Equipment Reconciliation</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Font: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- SheetJS for Excel/CSV reading & exporting -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        if (typeof tailwind !== 'undefined') {
+            tailwind.config = {
+                theme: {
+                    extend: {
+                        fontFamily: {
+                            inter: ['Inter', 'sans-serif'],
+                        },
+                        colors: {
+                            primary: {
+                                50: '#fff3ec',
+                                100: '#ffe4d6',
+                                500: '#ff5a00',
+                                600: '#ff5a00',
+                                700: '#e04e00',
+                            },
+                            talabat: {
+                                DEFAULT: '#FF5A00',
+                                dark: '#E04E00',
+                                light: '#FFF3EC',
+                            }
+                        }
+                    }
+                }
+            };
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #F7F3EE;
+        }
+        .drop-zone-active {
+            border-color: #FF5900 !important;
+            background-color: #FFF3EC !important;
+            transform: scale(1.01);
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #EFE9E1;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #C9BFAF;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #A89A86;
+        }
+    </style>
+</head>
+<body class="text-[#23120B] antialiased min-h-screen flex flex-col">
+
+    <!-- Navbar / Header (Talabat Logistics Style) -->
+    <header class="bg-[#FF5900] shadow-md overflow-hidden">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 relative">
+            <div class="relative z-10">
+                <h1 class="text-2xl font-extrabold text-white tracking-tight leading-tight">Riders Gear Sync</h1>
+                <p class="text-sm font-bold text-[#23120B] mt-0.5">talabat logistics — rider equipment reconciliation</p>
+                <div class="flex flex-wrap items-center gap-2 mt-2">
+                    <button id="btnRefresh" type="button" class="px-3.5 py-1.5 text-[11px] font-bold text-[#23120B] bg-white hover:bg-orange-50 border border-[#23120B]/40 rounded-full transition flex items-center gap-1.5 shadow-sm leading-none" title="Reset and start over">
+                        <i class="fa-solid fa-rotate-right text-[#FF5A00] text-[10px]"></i>
+                        Refresh
+                    </button>
+                    <button id="btnOpenDailyLog" type="button" class="px-3.5 py-1.5 text-[11px] font-bold text-white bg-[#23120B] hover:bg-[#3A140F] border border-[#23120B] rounded-full transition flex items-center gap-1.5 shadow-sm leading-none">
+                        <i class="fa-solid fa-clock-rotate-left text-[#B8FF2C] text-[10px]"></i>
+                        History
+                        <span id="headerLogCount" class="px-1.5 py-0 text-[9px] rounded-full bg-white/15 text-white leading-tight">0</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Talabat Rider Gear Illustration (Subtle & Minimal) -->
+            <div class="hidden sm:flex items-end justify-end shrink-0 relative z-10 select-none pointer-events-none opacity-95">
+                <svg class="w-40 h-22 md:w-44 md:h-24" viewBox="0 0 220 120" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <!-- Soft translucent background glow pill -->
+                    <rect x="34" y="18" width="156" height="84" rx="42" fill="#FFFFFF" fill-opacity="0.12"/>
+                    <!-- Subtle ground shadow -->
+                    <ellipse cx="112" cy="100" rx="56" ry="4.5" fill="#3A140F" fill-opacity="0.16"/>
+                    <!-- Back Right: Clean Athletic Rider Jersey tucked slightly behind the box -->
+                    <g transform="translate(115, 27) rotate(6, 24, 24)">
+                        <!-- Jersey silhouette -->
+                        <path d="M13 6L4 13.5C3.1 14.3 3 15.6 3.7 16.5L8.2 22.5C8.9 23.4 10.2 23.5 11 22.8L13.5 20.5V43C13.5 45 15 46.5 17 46.5H31C33 46.5 34.5 45 34.5 43V20.5L37 22.8C37.8 23.5 39.1 23.4 39.8 22.5L44.3 16.5C45 15.6 44.9 14.3 44 13.5L35 6H30C29 9 26.8 10.5 24 10.5C21.2 10.5 19 9 18 6H13Z" fill="#FFFFFF" fill-opacity="0.9"/>
+                        <!-- Collar accent -->
+                        <path d="M17.8 6C19 9.2 21.3 10.8 24 10.8C26.7 10.8 29 9.2 30.2 6H27.8C27 7.8 25.6 8.8 24 8.8C22.4 8.8 21 7.8 20.2 6H17.8Z" fill="#3A140F" fill-opacity="0.8"/>
+                        <!-- Subtle sleeve cuffs -->
+                        <path d="M4.2 15.5L8.8 21.5L10.4 20.1L5.8 14.1L4.2 15.5Z" fill="#3A140F" fill-opacity="0.65"/>
+                        <path d="M43.8 15.5L39.2 21.5L37.6 20.1L42.2 14.1L43.8 15.5Z" fill="#3A140F" fill-opacity="0.65"/>
+                        <!-- talabat wordmark on T-shirt -->
+                        <text x="26" y="28" text-anchor="middle" fill="#FF5900" font-family="Inter, Arial, sans-serif" font-size="6.4" font-weight="800" letter-spacing="-0.15">talabat</text>
+                    </g>
+
+                    <!-- Center: Clean Talabat Delivery Box -->
+                    <g transform="translate(76, 26)">
+                        <!-- Handle -->
+                        <path d="M21 12V9C21 6.5 23.5 5 26 5H40C42.5 5 45 6.5 45 9V12" stroke="#FFFFFF" stroke-opacity="0.9" stroke-width="2.5" stroke-linecap="round"/>
+                        <!-- Box body -->
+                        <rect x="6" y="12" width="54" height="58" rx="10" fill="#FFFFFF" fill-opacity="0.97"/>
+                        <!-- Top flap -->
+                        <path d="M6 22C6 16.5 10.5 12 16 12H50C55.5 12 60 16.5 60 22V24H6V22Z" fill="#3A140F" fill-opacity="0.86"/>
+                        <!-- Minimal talabat wordmark -->
+                        <text x="35" y="48" text-anchor="middle" fill="#FF5900" font-family="Inter, Arial, sans-serif" font-size="11.5" font-weight="800" letter-spacing="-0.3">talabat</text>
+                    </g>
+
+                    <!-- Front Left: Cleaner Rounded Delivery Helmet -->
+                    <g transform="translate(46, 54)">
+                        <!-- Soft shadow grounding helmet against the box -->
+                        <ellipse cx="26" cy="41" rx="20" ry="3.5" fill="#3A140F" fill-opacity="0.18"/>
+                        <!-- Smooth rounded dome shell -->
+                        <path d="M6 25C6 13.5 15 4.5 26.5 4.5C38 4.5 47 13.5 47 25V29C47 35 42.5 40 36.5 40H16.5C10.5 40 6 35 6 29V25Z" fill="#FFFFFF"/>
+                        <!-- Top soft sheen stripe -->
+                        <path d="M12.5 15C16 10 21 7.5 26.5 7.5C29 7.5 31.2 8 33.2 8.8" stroke="#FF5900" stroke-opacity="0.18" stroke-width="2.2" stroke-linecap="round"/>
+                        <!-- Wide sleek rounded visor -->
+                        <rect x="20" y="15.5" width="24.5" height="12" rx="6" fill="#3A140F" fill-opacity="0.88"/>
+                        <!-- Visor glossy highlight -->
+                        <path d="M25.5 18.5H33.5L31 24.5H24L25.5 18.5Z" fill="#FFFFFF" fill-opacity="0.22"/>
+                        <!-- Visor pivot dot -->
+                        <circle cx="17.5" cy="21.5" r="2.1" fill="#3A140F" fill-opacity="0.35"/>
+                        <!-- Subtle chin band -->
+                        <path d="M11 35.5C13.5 38.2 17 39.5 21 39.5H32C36 39.5 39.5 38.2 42 35.5H11Z" fill="#3A140F" fill-opacity="0.1"/>
+                        <!-- Clean talabat wordmark -->
+                        <text x="26.5" y="34.2" text-anchor="middle" fill="#FF5900" font-family="Inter, Arial, sans-serif" font-size="6.4" font-weight="800" letter-spacing="-0.15">talabat</text>
+                    </g>
+                </svg>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 space-y-6">
+
+        <!-- Main Reconciler View -->
+        <div id="mainView" class="space-y-6">
+
+        <!-- Toast / Notification Container -->
+        <div id="toastBox" class="hidden fixed bottom-5 right-5 z-50 max-w-sm bg-slate-900 text-white px-5 py-3.5 rounded-xl shadow-xl flex items-center gap-3 text-sm font-semibold transition-all duration-300">
+            <i id="toastIcon" class="fa-solid fa-circle-info text-indigo-400 text-lg"></i>
+            <span id="toastMessage"></span>
+        </div>
+
+        <!-- Step 1: File Upload Cards -->
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Card 1: Application Sheet -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col">
+                <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-8 h-8 rounded-lg bg-orange-100 text-[#E04E00] font-bold text-sm flex items-center justify-center">1</span>
+                        <div>
+                            <h2 class="text-base font-bold text-slate-900">App Sheet (Source)</h2>
+                            <p class="text-xs text-slate-500">Orders/people who actually received items</p>
+                        </div>
+                    </div>
+                    <span id="appBadge" class="hidden px-2.5 py-1 bg-emerald-100 text-emerald-700 text-xs font-bold rounded-full flex items-center gap-1">
+                        <i class="fa-solid fa-check-circle"></i> Ready
+                    </span>
+                </div>
+
+                <!-- Dropzone 1 -->
+                <label id="appDropZone" for="appFileInput" class="flex-1 flex flex-col items-center justify-center border-2 border-dashed border-slate-300 hover:border-[#FF5A00] hover:bg-orange-50/40 rounded-xl p-6 cursor-pointer transition text-center min-h-[150px]">
+                    <input type="file" id="appFileInput" accept=".xlsx,.xls,.csv" class="hidden">
+                    <div id="appEmptyState" class="flex flex-col items-center gap-2">
+                        <div class="w-12 h-12 rounded-full bg-orange-50 text-[#FF5A00] flex items-center justify-center mb-1">
+                            <i class="fa-solid fa-cloud-arrow-up text-xl"></i>
+                        </div>
+                        <p class="text-sm font-bold text-slate-700">Drag & drop Excel or CSV file here</p>
+                        <p class="text-xs text-slate-400">or click to browse from your device (.xlsx, .xls, .csv)</p>
+                    </div>
+                    <div id="appLoadedState" class="hidden w-full flex flex-col items-center gap-2">
+                        <div class="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                            <i class="fa-solid fa-file-excel text-2xl"></i>
+                        </div>
+                        <p id="appFileName" class="text-sm font-bold text-slate-800 truncate max-w-full"></p>
+                        <p id="appRowCount" class="text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full"></p>
+                        <span class="text-xs text-indigo-600 hover:underline mt-1">Click to change file</span>
+                    </div>
+                </label>
+
+                <!-- Sheet Selector for Multi-tab Excel -->
+                <div id="appSheetSelectorWrap" class="hidden mt-4">
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5">Select sheet (Tab) from file:</label>
+                    <select id="appSheetSelect" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold"></select>
+                </div>
+            </div>
+
+            <!-- Card 2: Dashboard Sheet -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col">
+                <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-8 h-8 rounded-lg bg-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center">2</span>
+                        <div>
+                            <h2 class="text-base font-bold text-slate-900">Dashboard Sheet (Uploaded)</h2>
+                            <p class="text-xs text-slate-500">Exported sheet from dashboard for verification</p>
+                        </div>
+                    </div>
+                    <span id="dashBadge" class="hidden px-2.5 py-1 bg-emerald-100 text-emerald-700 text-xs font-bold rounded-full flex items-center gap-1">
+                        <i class="fa-solid fa-check-circle"></i> Ready
+                    </span>
+                </div>
+
+                <!-- Dropzone 2 -->
+                <label id="dashDropZone" for="dashFileInput" class="flex-1 flex flex-col items-center justify-center border-2 border-dashed border-slate-300 hover:border-indigo-400 hover:bg-slate-50 rounded-xl p-6 cursor-pointer transition text-center min-h-[150px]">
+                    <input type="file" id="dashFileInput" accept=".xlsx,.xls,.csv" class="hidden">
+                    <div id="dashEmptyState" class="flex flex-col items-center gap-2">
+                        <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center mb-1">
+                            <i class="fa-solid fa-cloud-arrow-up text-xl"></i>
+                        </div>
+                        <p class="text-sm font-bold text-slate-700">Drag & drop Excel or CSV file here</p>
+                        <p class="text-xs text-slate-400">or click to browse from your device (.xlsx, .xls, .csv)</p>
+                    </div>
+                    <div id="dashLoadedState" class="hidden w-full flex flex-col items-center gap-2">
+                        <div class="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                            <i class="fa-solid fa-file-excel text-2xl"></i>
+                        </div>
+                        <p id="dashFileName" class="text-sm font-bold text-slate-800 truncate max-w-full"></p>
+                        <p id="dashRowCount" class="text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full"></p>
+                        <span class="text-xs text-indigo-600 hover:underline mt-1">Click to change file</span>
+                    </div>
+                </label>
+
+                <!-- Sheet Selector for Multi-tab Excel -->
+                <div id="dashSheetSelectorWrap" class="hidden mt-4">
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5">Select sheet (Tab) from file:</label>
+                    <select id="dashSheetSelect" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold"></select>
+                </div>
+            </div>
+        </section>
+
+        <!-- Step 2: Column Mapping & Settings -->
+        <section id="mappingSection" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+            <div class="flex items-center gap-2.5 mb-5">
+                <span class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 font-bold text-sm flex items-center justify-center">3</span>
+                <div>
+                    <h2 class="text-base font-bold text-slate-900">Dual Matching & Column Settings</h2>
+                    <p class="text-xs text-slate-500">Select the ID column and Equipment/Item column in each sheet to verify both presence and accuracy</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                <!-- App Columns -->
+                <div class="p-4 rounded-xl bg-orange-50/60 border border-orange-100 space-y-4">
+                    <h3 class="text-xs font-extrabold text-[#E04E00] flex items-center gap-2">
+                        <i class="fa-solid fa-mobile-screen-button"></i>
+                        App Sheet Columns (Source)
+                    </h3>
+                    <div>
+                        <label for="appKeyCol" class="block text-sm font-bold text-slate-700 mb-1.5">
+                            <i class="fa-solid fa-key text-[#FF5A00] mr-1"></i>
+                            ID Column
+                        </label>
+                        <select id="appKeyCol" disabled class="w-full px-4 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#FF5A00] font-semibold disabled:opacity-60">
+                            <option value="">Upload App sheet first...</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="appEquipCol" class="block text-sm font-bold text-slate-700 mb-1.5">
+                            <i class="fa-solid fa-screwdriver-wrench text-[#FF5A00] mr-1"></i>
+                            Equipment / Item Column
+                        </label>
+                        <select id="appEquipCol" disabled class="w-full px-4 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#FF5A00] font-semibold disabled:opacity-60">
+                            <option value="">Upload App sheet first...</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Dashboard Columns -->
+                <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-4">
+                    <h3 class="text-xs font-extrabold text-slate-700 flex items-center gap-2">
+                        <i class="fa-solid fa-table-columns"></i>
+                        Dashboard Sheet Columns (Uploaded)
+                    </h3>
+                    <div>
+                        <label for="dashKeyCol" class="block text-sm font-bold text-slate-700 mb-1.5">
+                            <i class="fa-solid fa-key text-slate-500 mr-1"></i>
+                            ID Column
+                        </label>
+                        <select id="dashKeyCol" disabled class="w-full px-4 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold disabled:opacity-60">
+                            <option value="">Upload Dashboard sheet first...</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="dashEquipCol" class="block text-sm font-bold text-slate-700 mb-1.5">
+                            <i class="fa-solid fa-screwdriver-wrench text-slate-500 mr-1"></i>
+                            Equipment / Item Column
+                        </label>
+                        <select id="dashEquipCol" disabled class="w-full px-4 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold disabled:opacity-60">
+                            <option value="">Upload Dashboard sheet first...</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-4 border-t border-slate-100">
+                <div class="flex flex-wrap items-center gap-5">
+                    <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                        <input id="optTrim" type="checkbox" checked class="w-4 h-4 accent-[#FF5A00] rounded border-slate-300 focus:ring-[#FF5A00]">
+                        <span class="text-sm font-semibold text-slate-700">Trim extra spaces</span>
+                    </label>
+                    <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                        <input id="optIgnoreCase" type="checkbox" checked class="w-4 h-4 accent-[#FF5A00] rounded border-slate-300 focus:ring-[#FF5A00]">
+                        <span class="text-sm font-semibold text-slate-700">Ignore letter case (A/a)</span>
+                    </label>
+                    <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                        <input id="optIgnoreSizes" type="checkbox" checked class="w-4 h-4 accent-[#FF5A00] rounded border-slate-300 focus:ring-[#FF5A00]">
+                        <span class="text-sm font-semibold text-slate-700">Ignore T-shirt & clothing sizes</span>
+                    </label>
+                    <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                        <input id="optLeadingZeros" type="checkbox" checked class="w-4 h-4 accent-[#FF5A00] rounded border-slate-300 focus:ring-[#FF5A00]">
+                        <span class="text-sm font-semibold text-slate-700">Ignore leading zeros (in ID)</span>
+                    </label>
+                </div>
+
+                <button id="btnCompare" type="button" disabled class="px-8 py-3 bg-[#FF5A00] hover:bg-[#E04E00] disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-sm rounded-xl shadow-md shadow-orange-200 transition flex items-center justify-center gap-2 shrink-0">
+                    <i class="fa-solid fa-magnifying-glass-chart text-base"></i>
+                    Compare Sheets Now
+                </button>
+            </div>
+        </section>
+
+        <!-- Step 3: Results Dashboard (Hidden until comparison runs) -->
+        <section id="resultsSection" class="hidden space-y-6 transition-all duration-500">
+
+            <!-- Status Summary Banner -->
+            <div id="statusBanner" class="hidden rounded-2xl p-4 flex items-center gap-3 shadow-sm border-2">
+                <span id="statusBannerIcon" class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-lg"></span>
+                <div>
+                    <h3 id="statusBannerTitle" class="text-sm sm:text-base font-extrabold"></h3>
+                    <p id="statusBannerSub" class="text-xs font-medium mt-0.5"></p>
+                </div>
+            </div>
+
+            <!-- KPI Cards (5 cards) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                <!-- 1. Matched -->
+                <div class="bg-white rounded-2xl border-2 border-emerald-200 border-t-4 border-t-emerald-500 p-5 shadow-sm">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-extrabold text-emerald-800 uppercase tracking-wide">Fully Matched</span>
+                        <span class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                            <i class="fa-solid fa-check-double"></i>
+                        </span>
+                    </div>
+                    <p id="kpiMatched" class="text-3xl font-extrabold text-emerald-700">0</p>
+                    <p class="text-xs font-medium text-emerald-600 mt-1">ID + Equipment match</p>
+                </div>
+
+                <!-- 2. Equipment Mismatch -->
+                <div class="bg-[#FFF8F3] rounded-2xl border-2 border-orange-200 border-t-4 border-t-[#FF5900] p-5 shadow-sm">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-extrabold text-[#C94400] uppercase tracking-wide">Equipment Mismatch</span>
+                        <span class="w-9 h-9 rounded-xl bg-[#FF5900]/15 text-[#FF5900] flex items-center justify-center">
+                            <i class="fa-solid fa-screwdriver-wrench"></i>
+                        </span>
+                    </div>
+                    <p id="kpiMismatch" class="text-3xl font-extrabold text-[#FF5900]">0</p>
+                    <p class="text-xs font-medium text-[#C94400]/80 mt-1">Same ID, different equipment</p>
+                </div>
+
+                <!-- 3. Missing in Dashboard -->
+                <div class="bg-white rounded-2xl border-2 border-rose-200 border-t-4 border-t-rose-500 p-5 shadow-sm">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-extrabold text-rose-800 uppercase tracking-wide">Missing in Dashboard</span>
+                        <span class="w-9 h-9 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center">
+                            <i class="fa-solid fa-triangle-exclamation"></i>
+                        </span>
+                    </div>
+                    <p id="kpiMissing" class="text-3xl font-extrabold text-rose-600">0</p>
+                    <p class="text-xs font-medium text-rose-500 mt-1">Present in App only</p>
+                </div>
+
+                <!-- 4. Extra in Dashboard -->
+                <div class="bg-white rounded-2xl border-2 border-amber-200 border-t-4 border-t-amber-500 p-5 shadow-sm">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-extrabold text-amber-800 uppercase tracking-wide">Extra in Dashboard</span>
+                        <span class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
+                            <i class="fa-solid fa-circle-plus"></i>
+                        </span>
+                    </div>
+                    <p id="kpiExtra" class="text-3xl font-extrabold text-amber-600">0</p>
+                    <p class="text-xs font-medium text-amber-700/80 mt-1">Present in Dashboard only</p>
+                </div>
+
+                <!-- 5. Match Rate % -->
+                <div class="bg-[#3A140F] rounded-2xl border-2 border-[#3A140F] p-5 shadow-md text-white">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-extrabold text-orange-100 uppercase tracking-wide">Full Match Rate</span>
+                        <span class="w-9 h-9 rounded-xl bg-[#FF5900]/25 text-[#B8FF2C] flex items-center justify-center">
+                            <i class="fa-solid fa-chart-pie"></i>
+                        </span>
+                    </div>
+                    <p id="kpiMatchRate" class="text-3xl font-extrabold text-[#B8FF2C]">0%</p>
+                    <p id="kpiTotalAppInfo" class="text-xs font-medium text-orange-100/80 mt-1">out of 0 total records</p>
+                </div>
+            </div>
+
+            <!-- Equipment Breakdown & Bag Duplicates Alert -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <!-- Equipment Breakdown Card -->
+                <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                                <i class="fa-solid fa-boxes-stacked"></i>
+                            </span>
+                            <div>
+                                <h3 class="text-sm font-bold text-slate-900">Equipment Breakdown</h3>
+                                <p class="text-xs text-slate-500">Item counts (App vs Dashboard)</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="equipmentBreakdownList" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
+                </div>
+
+                <!-- Bag Duplicate Alerts Card -->
+                <div class="bg-white rounded-2xl border border-amber-200 p-5 shadow-sm">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="w-8 h-8 rounded-lg bg-amber-100 text-amber-600 flex items-center justify-center">
+                                <i class="fa-solid fa-clone"></i>
+                            </span>
+                            <div>
+                                <h3 class="text-sm font-bold text-slate-900">Bag Duplicate Check</h3>
+                                <p class="text-xs text-slate-500">Only checks <strong>Expandable Bag</strong> &amp; <strong>Backpack Bag</strong></p>
+                            </div>
+                        </div>
+                        <span id="bagDupCountBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">0</span>
+                    </div>
+                    <div id="bagDuplicatesList" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
+                </div>
+            </div>
+
+            <!-- Interactive Tabbed Table -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <!-- Tabs & Toolbar -->
+                <div class="p-4 border-b border-slate-200 flex flex-col gap-4 bg-slate-50/70">
+                    <!-- Tabs -->
+                    <div class="flex flex-wrap items-center gap-2" id="resultTabs">
+                        <button data-tab="all" class="tab-btn px-3.5 py-2 rounded-xl text-sm font-bold transition flex items-center gap-2 bg-slate-800 text-white shadow-sm">
+                            <i class="fa-solid fa-list"></i>
+                            All
+                            <span id="tabCountAll" class="px-2 py-0.5 text-xs rounded-full bg-white/25">0</span>
+                        </button>
+                        <button data-tab="mismatch" class="tab-btn px-3.5 py-2 rounded-xl text-sm font-bold transition flex items-center gap-2 bg-white text-slate-600 hover:bg-slate-100 border border-slate-200">
+                            <i class="fa-solid fa-screwdriver-wrench"></i>
+                            Equipment Mismatch
+                            <span id="tabCountMismatch" class="px-2 py-0.5 text-xs rounded-full bg-slate-100 text-slate-600">0</span>
+                        </button>
+                        <button data-tab="missing" class="tab-btn px-3.5 py-2 rounded-xl text-sm font-bold transition flex items-center gap-2 bg-white text-slate-600 hover:bg-slate-100 border border-slate-200">
+                            <i class="fa-solid fa-circle-xmark"></i>
+                            Missing in Dashboard
+                            <span id="tabCountMissing" class="px-2 py-0.5 text-xs rounded-full bg-slate-100 text-slate-600">0</span>
+                        </button>
+                        <button data-tab="extra" class="tab-btn px-3.5 py-2 rounded-xl text-sm font-bold transition flex items-center gap-2 bg-white text-slate-600 hover:bg-slate-100 border border-slate-200">
+                            <i class="fa-solid fa-circle-plus"></i>
+                            Extra in Dashboard
+                            <span id="tabCountExtra" class="px-2 py-0.5 text-xs rounded-full bg-slate-100 text-slate-600">0</span>
+                        </button>
+                        <button data-tab="matched" class="tab-btn px-3.5 py-2 rounded-xl text-sm font-bold transition flex items-center gap-2 bg-white text-slate-600 hover:bg-slate-100 border border-slate-200">
+                            <i class="fa-solid fa-circle-check"></i>
+                            Fully Matched
+                            <span id="tabCountMatched" class="px-2 py-0.5 text-xs rounded-full bg-slate-100 text-slate-600">0</span>
+                        </button>
+                        <button data-tab="duplicates" class="tab-btn px-3.5 py-2 rounded-xl text-sm font-bold transition flex items-center gap-2 bg-white text-slate-600 hover:bg-slate-100 border border-slate-200">
+                            <i class="fa-solid fa-clone"></i>
+                            Bag Duplicates
+                            <span id="tabCountDuplicates" class="px-2 py-0.5 text-xs rounded-full bg-slate-100 text-slate-600">0</span>
+                        </button>
+                    </div>
+
+                    <!-- Search & Export -->
+                    <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200/70">
+                        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1 min-w-0">
+                            <div class="relative">
+                                <i class="fa-solid fa-filter text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 text-xs"></i>
+                                <select id="equipmentFilter" class="w-full sm:w-48 pl-8 pr-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#FF5A00] font-semibold text-slate-700">
+                                    <option value="">All Equipment</option>
+                                </select>
+                            </div>
+                            <div class="relative flex-1 sm:max-w-xs">
+                                <i class="fa-solid fa-magnifying-glass text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 text-xs"></i>
+                                <input id="searchInput" type="text" placeholder="Search ID or equipment..." class="w-full pl-8 pr-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#FF5A00]">
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2.5 shrink-0">
+                            <button id="btnCopyIds" type="button" class="px-4 py-2 bg-[#FF5A00] hover:bg-[#E04E00] text-white text-sm font-bold rounded-xl shadow-sm transition flex items-center justify-center gap-2 whitespace-nowrap">
+                                <i class="fa-solid fa-copy"></i>
+                                Copy IDs
+                            </button>
+                            <button id="btnExport" type="button" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl shadow-sm transition flex items-center justify-center gap-2 whitespace-nowrap">
+                                <i class="fa-solid fa-file-arrow-down"></i>
+                                Export Excel
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Table Container -->
+                <div class="overflow-x-auto max-h-[480px]">
+                    <table class="w-full text-left border-collapse">
+                        <thead id="tableHead" class="bg-slate-50 sticky top-0 z-10 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase"></thead>
+                        <tbody id="tableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+                    </table>
+                </div>
+
+                <!-- Empty Table State -->
+                <div id="tableEmptyState" class="hidden py-14 text-center">
+                    <div class="w-14 h-14 rounded-full bg-emerald-50 text-emerald-500 flex items-center justify-center mx-auto mb-3">
+                        <i class="fa-solid fa-check text-2xl"></i>
+                    </div>
+                    <p class="text-base font-bold text-slate-700">No records in this section</p>
+                    <p class="text-xs text-slate-400 mt-1">Everything looks great here!</p>
+                </div>
+
+                <!-- Footer info -->
+                <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500 font-medium">
+                    <span id="tableShowingInfo">Showing 0 rows</span>
+                </div>
+            </div>
+        </section>
+
+        </div><!-- End #mainView -->
+
+        <!-- Dedicated History Page View (Hidden by default) -->
+        <section id="dailyLogSection" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 mb-5 border-b border-slate-200">
+                <div class="flex items-center gap-3">
+                    <button id="btnBackToMain" type="button" class="px-3.5 py-2 text-xs font-bold text-[#23120B] bg-slate-100 hover:bg-slate-200 rounded-xl transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-arrow-left"></i>
+                        Back to Reconciler
+                    </button>
+                    <span class="w-9 h-9 rounded-xl bg-[#3A140F] text-[#B8FF2C] flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-clock-rotate-left"></i>
+                    </span>
+                    <div>
+                        <h2 class="text-lg font-extrabold text-slate-900">History</h2>
+                        <p class="text-xs text-slate-500">All saved comparisons stored locally in your browser</p>
+                    </div>
+                </div>
+                <button id="btnClearAllLogs" type="button" class="hidden px-3.5 py-2 text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition flex items-center gap-1.5 self-start sm:self-auto">
+                    <i class="fa-solid fa-trash-can"></i>
+                    Clear All
+                </button>
+            </div>
+            <div id="dailyLogList" class="space-y-2.5"></div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="mt-auto py-5 text-center text-xs text-slate-400 font-medium">
+        <div>Riders Gear Sync · <span class="font-extrabold text-[#FF5A00]">talabat</span></div>
+        <div class="mt-0.5 text-[10px] opacity-60">by Waheed Hesham</div>
+    </footer>
+
+    <script>
+        // Application State
+        const state = {
+            appWorkbook: null,
+            dashWorkbook: null,
+            appData: [],
+            dashData: [],
+            appHeaders: [],
+            dashHeaders: [],
+            results: {
+                all: [],
+                mismatch: [],
+                missing: [],
+                extra: [],
+                matched: [],
+                duplicates: []
+            },
+            equipmentBreakdown: [],
+            activeTab: 'mismatch',
+            appKeyCol: '',
+            dashKeyCol: '',
+            appEquipCol: '',
+            dashEquipCol: ''
+        };
+
+        // DOM Elements
+        const els = {
+            appFileInput: document.getElementById('appFileInput'),
+            dashFileInput: document.getElementById('dashFileInput'),
+            appDropZone: document.getElementById('appDropZone'),
+            dashDropZone: document.getElementById('dashDropZone'),
+            appEmptyState: document.getElementById('appEmptyState'),
+            dashEmptyState: document.getElementById('dashEmptyState'),
+            appLoadedState: document.getElementById('appLoadedState'),
+            dashLoadedState: document.getElementById('dashLoadedState'),
+            appFileName: document.getElementById('appFileName'),
+            dashFileName: document.getElementById('dashFileName'),
+            appRowCount: document.getElementById('appRowCount'),
+            dashRowCount: document.getElementById('dashRowCount'),
+            appBadge: document.getElementById('appBadge'),
+            dashBadge: document.getElementById('dashBadge'),
+            appSheetSelectorWrap: document.getElementById('appSheetSelectorWrap'),
+            dashSheetSelectorWrap: document.getElementById('dashSheetSelectorWrap'),
+            appSheetSelect: document.getElementById('appSheetSelect'),
+            dashSheetSelect: document.getElementById('dashSheetSelect'),
+            appKeyCol: document.getElementById('appKeyCol'),
+            dashKeyCol: document.getElementById('dashKeyCol'),
+            appEquipCol: document.getElementById('appEquipCol'),
+            dashEquipCol: document.getElementById('dashEquipCol'),
+            optTrim: document.getElementById('optTrim'),
+            optIgnoreCase: document.getElementById('optIgnoreCase'),
+            optIgnoreSizes: document.getElementById('optIgnoreSizes'),
+            optLeadingZeros: document.getElementById('optLeadingZeros'),
+            btnCompare: document.getElementById('btnCompare'),
+            btnRefresh: document.getElementById('btnRefresh'),
+            btnCopyIds: document.getElementById('btnCopyIds'),
+            resultsSection: document.getElementById('resultsSection'),
+            kpiMatched: document.getElementById('kpiMatched'),
+            kpiMismatch: document.getElementById('kpiMismatch'),
+            kpiMissing: document.getElementById('kpiMissing'),
+            kpiExtra: document.getElementById('kpiExtra'),
+            kpiMatchRate: document.getElementById('kpiMatchRate'),
+            kpiTotalAppInfo: document.getElementById('kpiTotalAppInfo'),
+            tabCountAll: document.getElementById('tabCountAll'),
+            tabCountMismatch: document.getElementById('tabCountMismatch'),
+            tabCountMissing: document.getElementById('tabCountMissing'),
+            tabCountExtra: document.getElementById('tabCountExtra'),
+            tabCountMatched: document.getElementById('tabCountMatched'),
+            tabCountDuplicates: document.getElementById('tabCountDuplicates'),
+            equipmentBreakdownList: document.getElementById('equipmentBreakdownList'),
+            bagDuplicatesList: document.getElementById('bagDuplicatesList'),
+            bagDupCountBadge: document.getElementById('bagDupCountBadge'),
+            statusBanner: document.getElementById('statusBanner'),
+            statusBannerIcon: document.getElementById('statusBannerIcon'),
+            statusBannerTitle: document.getElementById('statusBannerTitle'),
+            statusBannerSub: document.getElementById('statusBannerSub'),
+            equipmentFilter: document.getElementById('equipmentFilter'),
+            searchInput: document.getElementById('searchInput'),
+            btnExport: document.getElementById('btnExport'),
+            tableHead: document.getElementById('tableHead'),
+            tableBody: document.getElementById('tableBody'),
+            tableEmptyState: document.getElementById('tableEmptyState'),
+            tableShowingInfo: document.getElementById('tableShowingInfo'),
+            mainView: document.getElementById('mainView'),
+            dailyLogSection: document.getElementById('dailyLogSection'),
+            dailyLogList: document.getElementById('dailyLogList'),
+            btnOpenDailyLog: document.getElementById('btnOpenDailyLog'),
+            btnBackToMain: document.getElementById('btnBackToMain'),
+            headerLogCount: document.getElementById('headerLogCount'),
+            btnClearAllLogs: document.getElementById('btnClearAllLogs'),
+            toastBox: document.getElementById('toastBox'),
+            toastIcon: document.getElementById('toastIcon'),
+            toastMessage: document.getElementById('toastMessage')
+        };
+
+        // Daily Log Storage Helpers (localStorage)
+        const DAILY_LOG_KEY = 'riders_gear_sync_daily_log';
+
+        function getDailyLogs() {
+            try {
+                const raw = localStorage.getItem(DAILY_LOG_KEY);
+                return raw ? JSON.parse(raw) : [];
+            } catch (err) {
+                return [];
+            }
+        }
+
+        function saveDailyLogs(logs) {
+            try {
+                localStorage.setItem(DAILY_LOG_KEY, JSON.stringify(logs));
+            } catch (err) {
+                console.error('Failed to save daily log:', err);
+                // If storage quota is exceeded, drop oldest entries and retry
+                if (logs.length > 1) {
+                    saveDailyLogs(logs.slice(0, logs.length - 1));
+                } else {
+                    showToast('Browser storage is full. Please delete old logs.', 'error');
+                }
+            }
+        }
+
+        function addDailyLogEntry(entry) {
+            const logs = getDailyLogs();
+            logs.unshift(entry);
+            saveDailyLogs(logs.slice(0, 20)); // Keep latest 20 full snapshots
+            renderDailyLogs();
+        }
+
+        // Open a saved day's full data inside the results dashboard
+        window.openDailyLogEntry = function(id) {
+            const entry = getDailyLogs().find(item => item.id === id);
+            if (!entry || !entry.results) {
+                showToast('No detailed data saved for this old entry', 'info');
+                return;
+            }
+
+            state.results = entry.results;
+            state.equipmentBreakdown = entry.equipmentBreakdown || [];
+
+            const totalAll = state.results.all.length;
+            const matchRate = totalAll > 0 ? Math.round((state.results.matched.length / totalAll) * 100) : 0;
+
+            // Update 5 KPIs
+            els.kpiMatched.textContent = state.results.matched.length;
+            els.kpiMismatch.textContent = state.results.mismatch.length;
+            els.kpiMissing.textContent = state.results.missing.length;
+            els.kpiExtra.textContent = state.results.extra.length;
+            els.kpiMatchRate.textContent = `${matchRate}%`;
+            els.kpiTotalAppInfo.textContent = `out of ${totalAll} records (Saved: ${entry.date})`;
+
+            // Update Tab Counters
+            els.tabCountAll.textContent = state.results.all.length;
+            els.tabCountMismatch.textContent = state.results.mismatch.length;
+            els.tabCountMissing.textContent = state.results.missing.length;
+            els.tabCountExtra.textContent = state.results.extra.length;
+            els.tabCountMatched.textContent = state.results.matched.length;
+            els.tabCountDuplicates.textContent = state.results.duplicates.length;
+
+            // Render Equipment Breakdown Card
+            els.equipmentBreakdownList.innerHTML = state.equipmentBreakdown.length === 0
+                ? `<p class="text-xs text-slate-400 text-center py-4">No equipment data found</p>`
+                : state.equipmentBreakdown.map(item => {
+                    const diff = item.appCount - item.dashCount;
+                    const diffBadge = diff === 0
+                        ? `<span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 font-bold">OK</span>`
+                        : `<span class="px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 font-bold">Diff: ${diff > 0 ? '+' : ''}${diff}</span>`;
+                    return `
+                    <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border ${diff === 0 ? 'border-slate-100' : 'border-rose-200 bg-rose-50/40'} text-xs">
+                        <span class="font-semibold text-slate-800 capitalize truncate mr-2">${escapeHtml(item.label)}</span>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 font-bold">App: ${item.appCount}</span>
+                            <span class="px-2 py-0.5 rounded-md bg-slate-200 text-slate-700 font-bold">Dash: ${item.dashCount}</span>
+                            ${diffBadge}
+                        </div>
+                    </div>
+                `;
+                }).join('');
+
+            // Render Bag Duplicates Card
+            els.bagDupCountBadge.textContent = state.results.duplicates.length;
+            els.bagDupCountBadge.className = state.results.duplicates.length > 0
+                ? 'px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800'
+                : 'px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700';
+
+            els.bagDuplicatesList.innerHTML = state.results.duplicates.length === 0
+                ? `<div class="flex items-center gap-2 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+                        <i class="fa-solid fa-circle-check text-emerald-500"></i>
+                        No duplicate IDs found for Expandable Bag or Backpack Bag!
+                   </div>`
+                : state.results.duplicates.map(d => `
+                    <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs">
+                        <div class="truncate mr-2">
+                            <span class="font-bold text-slate-900 font-mono">ID: ${escapeHtml(String(d["ID"]))}</span>
+                            <span class="text-slate-600 ml-1.5">(${escapeHtml(d["Source"])})</span>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-md bg-amber-200 text-amber-900 font-bold shrink-0">x${d["Count"]}</span>
+                    </div>
+                `).join('');
+
+            // Switch back to main reconciler view to display the loaded day's results
+            if (els.dailyLogSection) els.dailyLogSection.classList.add('hidden');
+            if (els.mainView) els.mainView.classList.remove('hidden');
+
+            updateStatusBanner(state.results);
+            populateEquipmentFilter(state.equipmentBreakdown);
+
+            els.resultsSection.classList.remove('hidden');
+            const defaultTab = state.results.mismatch.length > 0
+                ? 'mismatch'
+                : state.results.missing.length > 0
+                    ? 'missing'
+                    : state.results.duplicates.length > 0
+                        ? 'duplicates'
+                        : 'all';
+            setActiveTab(defaultTab);
+            els.resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            showToast(`Loaded saved data from ${entry.date} (${entry.time})`, 'success');
+        };
+
+        window.deleteDailyLogEntry = function(id) {
+            const logs = getDailyLogs().filter(item => item.id !== id);
+            saveDailyLogs(logs);
+            renderDailyLogs();
+            showToast('Log entry deleted', 'info');
+        };
+
+        function renderDailyLogs() {
+            if (!els.dailyLogList) return;
+            const logs = getDailyLogs();
+
+            if (els.headerLogCount) {
+                els.headerLogCount.textContent = logs.length;
+            }
+
+            if (els.btnClearAllLogs) {
+                els.btnClearAllLogs.classList.toggle('hidden', logs.length === 0);
+            }
+
+            if (logs.length === 0) {
+                els.dailyLogList.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">No saved logs yet. Run a comparison to save your first entry.</p>`;
+                return;
+            }
+
+            els.dailyLogList.innerHTML = logs.map(entry => {
+                const rateColor = entry.matchRate === 100
+                    ? 'bg-emerald-100 text-emerald-700'
+                    : entry.matchRate >= 85
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-rose-100 text-rose-700';
+
+                return `
+                    <div onclick="openDailyLogEntry('${entry.id}')" title="Click to view full data for this day" class="cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-slate-50 hover:bg-indigo-50/70 border border-slate-200 hover:border-indigo-300 transition text-xs">
+                        <div class="flex items-center gap-2.5">
+                            <span class="px-2 py-0.5 rounded-md font-extrabold ${rateColor}">${entry.matchRate}%</span>
+                            <span class="font-bold text-slate-800">${escapeHtml(entry.date)}</span>
+                            <span class="text-slate-400">${escapeHtml(entry.time)}</span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold">Match: ${entry.matched}</span>
+                            <span class="px-2 py-0.5 rounded bg-orange-50 text-orange-700 font-semibold">Mismatch: ${entry.mismatch}</span>
+                            <span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 font-semibold">Missing: ${entry.missing}</span>
+                            <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold">Extra: ${entry.extra}</span>
+                            <button type="button" onclick="event.stopPropagation(); openDailyLogEntry('${entry.id}')" title="Open this day" class="ml-1 px-2.5 h-7 rounded-lg bg-white hover:bg-indigo-600 text-indigo-600 hover:text-white border border-indigo-200 transition flex items-center gap-1 font-bold">
+                                <i class="fa-solid fa-folder-open text-[11px]"></i>
+                                View
+                            </button>
+                            <button type="button" onclick="event.stopPropagation(); deleteDailyLogEntry('${entry.id}')" title="Delete this day" class="w-7 h-7 rounded-lg bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200 hover:border-rose-200 transition flex items-center justify-center">
+                                <i class="fa-solid fa-trash text-[11px]"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Initial render of saved logs on page load
+        renderDailyLogs();
+
+        // Load data from a workbook sheet into state
+        function loadSheetData(wb, sheetName, side) {
+            const ws = wb.Sheets[sheetName];
+            const json = XLSX.utils.sheet_to_json(ws, { defval: '' });
+            const headers = json.length > 0 ? Object.keys(json[0]) : [];
+            const idKeywords = ['id', 'rider', 'order', 'code', 'number', 'كود', 'رقم'];
+            const equipKeywords = ['equip', 'item', 'gear', 'product', 'type', 'bag', 'shirt', 'معدة', 'معده', 'صنف', 'نوع'];
+
+            if (side === 'app') {
+                state.appData = json;
+                state.appHeaders = headers;
+                els.appRowCount.textContent = `${json.length} rows`;
+                populateSelect(els.appKeyCol, headers, idKeywords, 0);
+                populateSelect(els.appEquipCol, headers, equipKeywords, headers.length > 1 ? 1 : 0);
+            } else {
+                state.dashData = json;
+                state.dashHeaders = headers;
+                els.dashRowCount.textContent = `${json.length} rows`;
+                populateSelect(els.dashKeyCol, headers, idKeywords, 0);
+                populateSelect(els.dashEquipCol, headers, equipKeywords, headers.length > 1 ? 1 : 0);
+            }
+            checkCompareReady();
+        }
+
+        // Populate Dropdown with smart keyword auto-detection
+        function populateSelect(selectEl, headers, keywords = [], fallbackIndex = 0) {
+            selectEl.innerHTML = '';
+            if (headers.length === 0) {
+                selectEl.disabled = true;
+                selectEl.innerHTML = `<option value="">No valid columns found</option>`;
+                return;
+            }
+            selectEl.disabled = false;
+            headers.forEach((h) => {
+                const opt = document.createElement('option');
+                opt.value = h;
+                opt.textContent = h;
+                selectEl.appendChild(opt);
+            });
+
+            // Auto-select matching header by keyword
+            const lowerHeaders = headers.map(h => String(h).toLowerCase());
+            const matchedIdx = lowerHeaders.findIndex(lh => keywords.some(k => lh.includes(k)));
+            if (matchedIdx !== -1) {
+                selectEl.selectedIndex = matchedIdx;
+            } else if (fallbackIndex < headers.length) {
+                selectEl.selectedIndex = fallbackIndex;
+            }
+        }
+
+        // Handle File Read
+        function handleFileUpload(file, side) {
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const wb = XLSX.read(data, { type: 'array' });
+                    const sheetNames = wb.SheetNames;
+
+                    if (side === 'app') {
+                        state.appWorkbook = wb;
+                        els.appFileName.textContent = file.name;
+                        els.appEmptyState.classList.add('hidden');
+                        els.appLoadedState.classList.remove('hidden');
+                        els.appBadge.classList.remove('hidden');
+                        setupSheetSelector(els.appSheetSelectorWrap, els.appSheetSelect, sheetNames, 'app');
+                        loadSheetData(wb, sheetNames[0], 'app');
+                        showToast('App sheet loaded successfully', 'success');
+                    } else {
+                        state.dashWorkbook = wb;
+                        els.dashFileName.textContent = file.name;
+                        els.dashEmptyState.classList.add('hidden');
+                        els.dashLoadedState.classList.remove('hidden');
+                        els.dashBadge.classList.remove('hidden');
+                        setupSheetSelector(els.dashSheetSelectorWrap, els.dashSheetSelect, sheetNames, 'dash');
+                        loadSheetData(wb, sheetNames[0], 'dash');
+                        showToast('Dashboard sheet loaded successfully', 'success');
+                    }
+                } catch (err) {
+                    console.error(err);
+                    showToast('Error reading file. Make sure it is a valid Excel or CSV file.', 'error');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function setupSheetSelector(wrap, selectEl, sheetNames, side) {
+            if (sheetNames.length > 1) {
+                wrap.classList.remove('hidden');
+                selectEl.innerHTML = '';
+                sheetNames.forEach(name => {
+                    const opt = document.createElement('option');
+                    opt.value = name;
+                    opt.textContent = name;
+                    selectEl.appendChild(opt);
+                });
+                selectEl.onchange = () => {
+                    const wb = side === 'app' ? state.appWorkbook : state.dashWorkbook;
+                    loadSheetData(wb, selectEl.value, side);
+                };
+            } else {
+                wrap.classList.add('hidden');
+            }
+        }
+
+        function checkCompareReady() {
+            const ready = state.appData.length > 0
+                && state.dashData.length > 0
+                && els.appKeyCol.value
+                && els.dashKeyCol.value
+                && els.appEquipCol.value
+                && els.dashEquipCol.value;
+            els.btnCompare.disabled = !ready;
+        }
+
+        // Setup Drag & Drop
+        function bindDropZone(zone, input, side) {
+            ['dragenter', 'dragover'].forEach(evt => {
+                zone.addEventListener(evt, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    zone.classList.add('drop-zone-active');
+                });
+            });
+            ['dragleave', 'drop'].forEach(evt => {
+                zone.addEventListener(evt, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    zone.classList.remove('drop-zone-active');
+                });
+            });
+            zone.addEventListener('drop', (e) => {
+                const file = e.dataTransfer.files[0];
+                if (file) handleFileUpload(file, side);
+            });
+            input.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (file) handleFileUpload(file, side);
+            });
+        }
+
+        bindDropZone(els.appDropZone, els.appFileInput, 'app');
+        bindDropZone(els.dashDropZone, els.dashFileInput, 'dash');
+        els.appKeyCol.addEventListener('change', checkCompareReady);
+        els.dashKeyCol.addEventListener('change', checkCompareReady);
+        els.appEquipCol.addEventListener('change', checkCompareReady);
+        els.dashEquipCol.addEventListener('change', checkCompareReady);
+
+        // Core Dual Reconciliation Logic (1-to-1 Matching for ID + Equipment)
+        function runComparison() {
+            const appKey = els.appKeyCol.value;
+            const dashKey = els.dashKeyCol.value;
+            const appEquip = els.appEquipCol.value;
+            const dashEquip = els.dashEquipCol.value;
+
+            state.appKeyCol = appKey;
+            state.dashKeyCol = dashKey;
+            state.appEquipCol = appEquip;
+            state.dashEquipCol = dashEquip;
+
+            const appMap = new Map();
+            const dashMap = new Map();
+
+            // Index App sheet by normalized ID with consumption flag
+            state.appData.forEach((row) => {
+                const normId = normalizeValue(row[appKey], true);
+                if (!appMap.has(normId)) appMap.set(normId, []);
+                appMap.get(normId).push({
+                    row,
+                    rawId: row[appKey],
+                    rawEquip: row[appEquip] ?? '',
+                    normEquip: normalizeValue(row[appEquip] ?? '', false),
+                    used: false
+                });
+            });
+
+            // Index Dashboard sheet by normalized ID with consumption flag
+            state.dashData.forEach((row) => {
+                const normId = normalizeValue(row[dashKey], true);
+                if (!dashMap.has(normId)) dashMap.set(normId, []);
+                dashMap.get(normId).push({
+                    row,
+                    rawId: row[dashKey],
+                    rawEquip: row[dashEquip] ?? '',
+                    normEquip: normalizeValue(row[dashEquip] ?? '', false),
+                    used: false
+                });
+            });
+
+            const matched = [];
+            const mismatch = [];
+            const missing = [];
+            const extra = [];
+
+            const makeRecord = (status, id, appEq, dashEq) => ({
+                "Status": status,
+                "ID": id,
+                "App Equipment": appEq,
+                "Dashboard Equipment": dashEq
+            });
+
+            // Pass 1: Match 1-to-1 (ID + Equipment) so 2 T-shirts vs 1 T-shirt catches the difference!
+            const allIds = new Set([...appMap.keys(), ...dashMap.keys()]);
+            allIds.forEach((normId) => {
+                const appList = appMap.get(normId) || [];
+                const dashList = dashMap.get(normId) || [];
+
+                // Exact matches (consume one from each side)
+                appList.forEach((aItem) => {
+                    const matchIdx = dashList.findIndex(dItem => !dItem.used && dItem.normEquip === aItem.normEquip);
+                    if (matchIdx !== -1) {
+                        aItem.used = true;
+                        dashList[matchIdx].used = true;
+                        matched.push(makeRecord(
+                            "Fully Matched",
+                            aItem.rawId,
+                            aItem.rawEquip,
+                            dashList[matchIdx].rawEquip
+                        ));
+                    }
+                });
+
+                // Remaining unmatched items for the same ID
+                const remApp = appList.filter(a => !a.used);
+                const remDash = dashList.filter(d => !d.used);
+
+                if (remApp.length > 0 && remDash.length > 0) {
+                    const pairCount = Math.min(remApp.length, remDash.length);
+                    for (let i = 0; i < pairCount; i++) {
+                        mismatch.push(makeRecord(
+                            "Equipment Mismatch",
+                            remApp[i].rawId,
+                            remApp[i].rawEquip,
+                            remDash[i].rawEquip
+                        ));
+                    }
+                    // Leftover App items after pairing
+                    for (let i = pairCount; i < remApp.length; i++) {
+                        missing.push(makeRecord(
+                            "Missing in Dashboard",
+                            remApp[i].rawId,
+                            remApp[i].rawEquip,
+                            "— Not Found —"
+                        ));
+                    }
+                    // Leftover Dash items after pairing
+                    for (let i = pairCount; i < remDash.length; i++) {
+                        extra.push(makeRecord(
+                            "Extra in Dashboard",
+                            remDash[i].rawId,
+                            "— Not Found —",
+                            remDash[i].rawEquip
+                        ));
+                    }
+                } else {
+                    remApp.forEach((aItem) => {
+                        missing.push(makeRecord(
+                            "Missing in Dashboard",
+                            aItem.rawId,
+                            aItem.rawEquip,
+                            "— Not Found —"
+                        ));
+                    });
+                    remDash.forEach((dItem) => {
+                        extra.push(makeRecord(
+                            "Extra in Dashboard",
+                            dItem.rawId,
+                            "— Not Found —",
+                            dItem.rawEquip
+                        ));
+                    });
+                }
+            });
+
+            const all = [...mismatch, ...missing, ...extra, ...matched];
+
+            // Detect Duplicate Rider IDs ONLY for Expandable Bag & Backpack Bag
+            const bagKeywords = ['expandable bag', 'backpack bag', 'expandable', 'backpack'];
+            const isTargetBag = (val) => {
+                const norm = normalizeValue(val, false);
+                return bagKeywords.some(k => norm.includes(k));
+            };
+
+            const findBagDuplicates = (rows, keyCol, equipCol, sourceLabel) => {
+                const tracker = new Map();
+                rows.forEach(r => {
+                    const rawEquip = r[equipCol] ?? '';
+                    if (!isTargetBag(rawEquip)) return;
+                    const rawId = r[keyCol];
+                    const normId = normalizeValue(rawId, true);
+                    const bagType = normalizeValue(rawEquip, false);
+                    const mapKey = `${normId}__${bagType}`;
+                    if (!tracker.has(mapKey)) {
+                        tracker.set(mapKey, { rawId, rawEquip, count: 0, source: sourceLabel });
+                    }
+                    tracker.get(mapKey).count++;
+                });
+                const dups = [];
+                tracker.forEach(info => {
+                    if (info.count > 1) {
+                        dups.push({
+                            "Status": "Duplicate Bag",
+                            "ID": info.rawId,
+                            "App Equipment": sourceLabel === 'App Sheet' ? `${info.rawEquip} (x${info.count})` : '—',
+                            "Dashboard Equipment": sourceLabel === 'Dashboard Sheet' ? `${info.rawEquip} (x${info.count})` : '—',
+                            "Source": sourceLabel,
+                            "Count": info.count
+                        });
+                    }
+                });
+                return dups;
+            };
+
+            const duplicates = [
+                ...findBagDuplicates(state.appData, appKey, appEquip, 'App Sheet'),
+                ...findBagDuplicates(state.dashData, dashKey, dashEquip, 'Dashboard Sheet')
+            ];
+
+            // Build Equipment Breakdown Summary (App vs Dashboard)
+            const breakdownMap = new Map();
+            const addToBreakdown = (rows, equipCol, side) => {
+                rows.forEach(r => {
+                    const raw = String(r[equipCol] ?? '').trim();
+                    const norm = normalizeValue(raw, false) || '(empty)';
+                    if (!breakdownMap.has(norm)) {
+                        breakdownMap.set(norm, { label: norm, appCount: 0, dashCount: 0 });
+                    }
+                    if (side === 'app') breakdownMap.get(norm).appCount++;
+                    else breakdownMap.get(norm).dashCount++;
+                });
+            };
+            addToBreakdown(state.appData, appEquip, 'app');
+            addToBreakdown(state.dashData, dashEquip, 'dash');
+            const equipmentBreakdown = Array.from(breakdownMap.values())
+                .sort((a, b) => (b.appCount + b.dashCount) - (a.appCount + a.dashCount));
+
+            state.results = { all, mismatch, missing, extra, matched, duplicates };
+            state.equipmentBreakdown = equipmentBreakdown;
+
+            // Update 5 KPIs
+            const totalAll = all.length;
+            const matchRate = totalAll > 0 ? Math.round((matched.length / totalAll) * 100) : 0;
+
+            els.kpiMatched.textContent = matched.length;
+            els.kpiMismatch.textContent = mismatch.length;
+            els.kpiMissing.textContent = missing.length;
+            els.kpiExtra.textContent = extra.length;
+            els.kpiMatchRate.textContent = `${matchRate}%`;
+            els.kpiTotalAppInfo.textContent = `out of ${totalAll} records (incl. extras)`;
+
+            // Update Tab Counters
+            els.tabCountAll.textContent = all.length;
+            els.tabCountMismatch.textContent = mismatch.length;
+            els.tabCountMissing.textContent = missing.length;
+            els.tabCountExtra.textContent = extra.length;
+            els.tabCountMatched.textContent = matched.length;
+            els.tabCountDuplicates.textContent = duplicates.length;
+
+            // Render Equipment Breakdown Card
+            els.equipmentBreakdownList.innerHTML = equipmentBreakdown.length === 0
+                ? `<p class="text-xs text-slate-400 text-center py-4">No equipment data found</p>`
+                : equipmentBreakdown.map(item => {
+                    const diff = item.appCount - item.dashCount;
+                    const diffBadge = diff === 0
+                        ? `<span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 font-bold">OK</span>`
+                        : `<span class="px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 font-bold">Diff: ${diff > 0 ? '+' : ''}${diff}</span>`;
+                    return `
+                    <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border ${diff === 0 ? 'border-slate-100' : 'border-rose-200 bg-rose-50/40'} text-xs">
+                        <span class="font-semibold text-slate-800 capitalize truncate mr-2">${escapeHtml(item.label)}</span>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 font-bold">App: ${item.appCount}</span>
+                            <span class="px-2 py-0.5 rounded-md bg-slate-200 text-slate-700 font-bold">Dash: ${item.dashCount}</span>
+                            ${diffBadge}
+                        </div>
+                    </div>
+                `;
+                }).join('');
+
+            // Render Bag Duplicates Card
+            els.bagDupCountBadge.textContent = duplicates.length;
+            els.bagDupCountBadge.className = duplicates.length > 0
+                ? 'px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800'
+                : 'px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700';
+
+            els.bagDuplicatesList.innerHTML = duplicates.length === 0
+                ? `<div class="flex items-center gap-2 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+                        <i class="fa-solid fa-circle-check text-emerald-500"></i>
+                        No duplicate IDs found for Expandable Bag or Backpack Bag!
+                   </div>`
+                : duplicates.map(d => `
+                    <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs">
+                        <div class="truncate mr-2">
+                            <span class="font-bold text-slate-900 font-mono">ID: ${escapeHtml(String(d["ID"]))}</span>
+                            <span class="text-slate-600 ml-1.5">(${escapeHtml(d["Source"])})</span>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-md bg-amber-200 text-amber-900 font-bold shrink-0">x${d["Count"]}</span>
+                    </div>
+                `).join('');
+
+            // Show Results Section (prioritize showing mismatch or missing if any)
+            els.resultsSection.classList.remove('hidden');
+            updateStatusBanner(state.results);
+            populateEquipmentFilter(equipmentBreakdown);
+            const defaultTab = mismatch.length > 0 ? 'mismatch' : missing.length > 0 ? 'missing' : duplicates.length > 0 ? 'duplicates' : 'all';
+            setActiveTab(defaultTab);
+            // Save entry to Daily Log (including full snapshot for review)
+            const now = new Date();
+            addDailyLogEntry({
+                id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                date: now.toLocaleDateString('en-GB'),
+                time: now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+                matchRate,
+                matched: matched.length,
+                mismatch: mismatch.length,
+                missing: missing.length,
+                extra: extra.length,
+                duplicates: duplicates.length,
+                results: state.results,
+                equipmentBreakdown: state.equipmentBreakdown
+            });
+        }
+
+        // Export Excel Report
+        if (els.btnExport) {
+            els.btnExport.addEventListener('click', () => {
+                const wb = XLSX.utils.book_new();
+                const totalAll = state.results.all.length;
+                const matchRate = totalAll > 0 ? Math.round((state.results.matched.length / totalAll) * 100) : 0;
+
+                const summary = [
+                    { "Metric": "Fully Matched (ID + Equipment)", "Value": state.results.matched.length },
+                    { "Metric": "Equipment Mismatch", "Value": state.results.mismatch.length },
+                    { "Metric": "Missing in Dashboard", "Value": state.results.missing.length },
+                    { "Metric": "Extra in Dashboard", "Value": state.results.extra.length },
+                    { "Metric": "Duplicate Bag Records", "Value": state.results.duplicates.length },
+                    { "Metric": "Full Match Rate", "Value": `${matchRate}%` }
+                ];
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summary), 'Summary');
+
+                const breakdownRows = state.equipmentBreakdown.map(i => ({
+                    "Equipment": i.label,
+                    "App Count": i.appCount,
+                    "Dashboard Count": i.dashCount,
+                    "Diff": i.appCount - i.dashCount
+                }));
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(breakdownRows), 'Equipment_Breakdown');
+
+                if (state.results.mismatch.length) {
+                    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.results.mismatch), 'Equipment_Mismatch');
+                }
+                if (state.results.missing.length) {
+                    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.results.missing), 'Missing_in_Dashboard');
+                }
+                if (state.results.extra.length) {
+                    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.results.extra), 'Extra_in_Dashboard');
+                }
+                if (state.results.duplicates.length) {
+                    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.results.duplicates), 'Bag_Duplicates');
+                }
+                if (state.results.matched.length) {
+                    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.results.matched), 'Fully_Matched');
+                }
+
+                XLSX.writeFile(wb, 'Riders_Gear_Sync_Report.xlsx');
+                showToast('Excel report exported successfully!', 'success');
+            });
+        }
+
+        // Helper: Show Toast Notification
+        let toastTimer = null;
+        function showToast(message, type = 'info') {
+            if (!els.toastBox || !els.toastMessage || !els.toastIcon) return;
+            els.toastMessage.textContent = message;
+            if (type === 'success') {
+                els.toastIcon.className = 'fa-solid fa-circle-check text-emerald-400 text-lg';
+            } else if (type === 'error') {
+                els.toastIcon.className = 'fa-solid fa-circle-exclamation text-rose-400 text-lg';
+            } else {
+                els.toastIcon.className = 'fa-solid fa-circle-info text-indigo-400 text-lg';
+            }
+            els.toastBox.classList.remove('hidden');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                els.toastBox.classList.add('hidden');
+            }, 3500);
+        }
+
+        // Helper: Escape HTML to prevent XSS
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // Helper: Normalize IDs & Equipment strings
+        function normalizeValue(val, isId = false) {
+            let s = String(val ?? '');
+            if (els.optTrim && els.optTrim.checked) {
+                s = s.trim().replace(/\s+/g, ' ');
+            }
+            if (els.optIgnoreCase && els.optIgnoreCase.checked) {
+                s = s.toLowerCase();
+            }
+            if (isId) {
+                if (els.optLeadingZeros && els.optLeadingZeros.checked) {
+                    s = s.replace(/^0+/, '') || '0';
+                }
+            } else {
+                if (els.optIgnoreSizes && els.optIgnoreSizes.checked) {
+                    s = s
+                        .replace(/\(?(?:xxxs|xxs|xs|small|medium|large|x-large|xl|2xl|3xl|4xl|5xl|xxl|xxxl|xxxxl)\)?/gi, ' ')
+                        .replace(/\b(?:s|m|l)\b/gi, ' ')
+                        .replace(/[-_(),/]+/g, ' ')
+                        .replace(/\s+/g, ' ')
+                        .trim();
+                }
+            }
+            return s;
+        }
+
+        // Helper: Update Status Summary Banner
+        function updateStatusBanner(res) {
+            if (!els.statusBanner) return;
+            const issuesCount = (res.mismatch?.length || 0) + (res.missing?.length || 0) + (res.extra?.length || 0);
+            const dupCount = res.duplicates?.length || 0;
+
+            els.statusBanner.classList.remove('hidden');
+            if (issuesCount === 0 && dupCount === 0) {
+                els.statusBanner.className = 'rounded-2xl p-4 flex items-center gap-3 shadow-sm border-2 bg-emerald-50 border-emerald-300 text-emerald-900';
+                els.statusBannerIcon.className = 'w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-lg bg-emerald-500 text-white';
+                els.statusBannerIcon.innerHTML = '<i class="fa-solid fa-circle-check"></i>';
+                els.statusBannerTitle.textContent = 'Great! Both sheets match 100%';
+                els.statusBannerSub.textContent = 'All IDs and equipment items match accurately with zero duplicate bags.';
+            } else {
+                els.statusBanner.className = 'rounded-2xl p-4 flex items-center gap-3 shadow-sm border-2 bg-[#FFF3EC] border-[#FF5900]/40 text-[#3A140F]';
+                els.statusBannerIcon.className = 'w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-lg bg-[#FF5900] text-white';
+                els.statusBannerIcon.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i>';
+                const issueLabel = issuesCount === 1 ? 'issue needs' : 'issues need';
+                const dupText = dupCount > 0 ? ` (including ${dupCount} duplicate ${dupCount === 1 ? 'bag' : 'bags'})` : '';
+                els.statusBannerTitle.textContent = `${issuesCount} ${issueLabel} review${dupText}`;
+
+                const summarizeByEquip = (list, field) => {
+                    const counts = new Map();
+                    (list || []).forEach(row => {
+                        const raw = row[field] ?? '';
+                        const name = normalizeValue(raw, false) || String(raw).trim() || 'item';
+                        counts.set(name, (counts.get(name) || 0) + 1);
+                    });
+                    return Array.from(counts.entries())
+                        .sort((a, b) => b[1] - a[1])
+                        .map(([name, cnt]) => `${cnt} ${name}`)
+                        .join(', ');
+                };
+
+                const parts = [];
+                if (res.mismatch?.length > 0) {
+                    parts.push(`Mismatch (${res.mismatch.length}): ${summarizeByEquip(res.mismatch, 'App Equipment')}`);
+                }
+                if (res.missing?.length > 0) {
+                    parts.push(`Missing (${res.missing.length}): ${summarizeByEquip(res.missing, 'App Equipment')}`);
+                }
+                if (res.extra?.length > 0) {
+                    parts.push(`Extra (${res.extra.length}): ${summarizeByEquip(res.extra, 'Dashboard Equipment')}`);
+                }
+                if (dupCount > 0) {
+                    parts.push(`Duplicate Bags (${dupCount})`);
+                }
+                els.statusBannerSub.textContent = parts.join('  ·  ');
+            }
+        }
+
+        // Helper: Populate Equipment Filter Dropdown with dynamic counts for the active tab
+        function populateEquipmentFilter(breakdown) {
+            if (!els.equipmentFilter) return;
+            const prevVal = els.equipmentFilter.value;
+            const activeRows = state.results[state.activeTab] || [];
+
+            // Count rows in the active tab for each equipment label
+            const labels = (breakdown || [])
+                .map(item => item.label)
+                .filter(label => label && label !== '(empty)');
+
+            const counts = new Map();
+            labels.forEach(label => {
+                const lowerLabel = label.toLowerCase();
+                const cnt = activeRows.filter(row => {
+                    const appNorm = normalizeValue(row['App Equipment'], false);
+                    const dashNorm = normalizeValue(row['Dashboard Equipment'], false);
+                    return appNorm.includes(lowerLabel) || dashNorm.includes(lowerLabel);
+                }).length;
+                counts.set(label, cnt);
+            });
+
+            els.equipmentFilter.innerHTML = `<option value="">All Equipment (${activeRows.length})</option>`;
+            labels.forEach(label => {
+                const opt = document.createElement('option');
+                opt.value = label;
+                opt.textContent = `${label} (${counts.get(label) || 0})`;
+                els.equipmentFilter.appendChild(opt);
+            });
+
+            // Reset if previous selection no longer exists
+            const stillExists = Array.from(els.equipmentFilter.options).some(o => o.value === prevVal);
+            els.equipmentFilter.value = stillExists ? prevVal : '';
+        }
+
+        // Tab Switching & Table Rendering
+        function setActiveTab(tab) {
+            state.activeTab = tab;
+            document.querySelectorAll('#resultTabs .tab-btn').forEach(btn => {
+                const isActive = btn.dataset.tab === tab;
+                btn.className = isActive
+                    ? 'tab-btn px-3.5 py-2 rounded-xl text-sm font-bold transition flex items-center gap-2 bg-[#FF5A00] text-white shadow-sm'
+                    : 'tab-btn px-3.5 py-2 rounded-xl text-sm font-bold transition flex items-center gap-2 bg-white text-slate-600 hover:bg-orange-50 border border-slate-200';
+                const badge = btn.querySelector('span');
+                if (badge) {
+                    badge.className = isActive
+                        ? 'px-2 py-0.5 text-xs rounded-full bg-white/25'
+                        : 'px-2 py-0.5 text-xs rounded-full bg-slate-100 text-slate-600';
+                }
+            });
+            populateEquipmentFilter(state.equipmentBreakdown);
+            renderTable();
+        }
+
+        function getFilteredRows() {
+            const list = state.results[state.activeTab] || [];
+            const query = (els.searchInput ? els.searchInput.value : '').trim().toLowerCase();
+            const equipFilter = (els.equipmentFilter ? els.equipmentFilter.value : '').trim().toLowerCase();
+
+            return list.filter(row => {
+                if (equipFilter) {
+                    const appNorm = normalizeValue(row['App Equipment'], false);
+                    const dashNorm = normalizeValue(row['Dashboard Equipment'], false);
+                    if (!appNorm.includes(equipFilter) && !dashNorm.includes(equipFilter)) {
+                        return false;
+                    }
+                }
+                if (query) {
+                    return Object.values(row).some(v => String(v ?? '').toLowerCase().includes(query));
+                }
+                return true;
+            });
+        }
+
+        // Render Results Table
+        function renderTable() {
+            const rows = getFilteredRows();
+            if (!els.tableHead || !els.tableBody || !els.tableEmptyState || !els.tableShowingInfo) return;
+
+            if (rows.length === 0) {
+                els.tableHead.innerHTML = '';
+                els.tableBody.innerHTML = '';
+                els.tableEmptyState.classList.remove('hidden');
+                els.tableShowingInfo.textContent = 'Showing 0 rows';
+                return;
+            }
+
+            els.tableEmptyState.classList.add('hidden');
+            const isDupTab = state.activeTab === 'duplicates';
+            const headers = isDupTab
+                ? ['Status', 'ID', 'Source', 'Equipment Details', 'Count']
+                : ['Status', 'ID', 'App Equipment', 'Dashboard Equipment'];
+
+            els.tableHead.innerHTML = `<tr>${headers.map(h => `<th class="px-4 py-3 whitespace-nowrap">${escapeHtml(h)}</th>`).join('')}</tr>`;
+
+            const badgeForStatus = (status) => {
+                if (status === 'Fully Matched') return 'bg-emerald-100 text-emerald-700';
+                if (status === 'Equipment Mismatch') return 'bg-orange-100 text-[#E04E00]';
+                if (status === 'Missing in Dashboard') return 'bg-rose-100 text-rose-700';
+                if (status === 'Extra in Dashboard') return 'bg-amber-100 text-amber-800';
+                if (status === 'Duplicate Bag') return 'bg-amber-100 text-amber-900';
+                return 'bg-slate-100 text-slate-700';
+            };
+
+            els.tableBody.innerHTML = rows.map(row => {
+                const statusClass = badgeForStatus(row['Status']);
+                if (isDupTab) {
+                    const detail = row['Source'] === 'App Sheet' ? row['App Equipment'] : row['Dashboard Equipment'];
+                    return `
+                        <tr class="hover:bg-orange-50/40 transition">
+                            <td class="px-4 py-3 whitespace-nowrap"><span class="px-2.5 py-1 rounded-full text-xs font-bold ${statusClass}">${escapeHtml(row['Status'])}</span></td>
+                            <td class="px-4 py-3 font-mono font-bold text-slate-900">${escapeHtml(row['ID'])}</td>
+                            <td class="px-4 py-3 text-slate-600">${escapeHtml(row['Source'])}</td>
+                            <td class="px-4 py-3 font-semibold text-slate-800">${escapeHtml(detail)}</td>
+                            <td class="px-4 py-3 font-bold text-amber-900">x${escapeHtml(row['Count'])}</td>
+                        </tr>`;
+                }
+                return `
+                    <tr class="hover:bg-orange-50/40 transition">
+                        <td class="px-4 py-3 whitespace-nowrap"><span class="px-2.5 py-1 rounded-full text-xs font-bold ${statusClass}">${escapeHtml(row['Status'])}</span></td>
+                        <td class="px-4 py-3 font-mono font-bold text-slate-900">${escapeHtml(row['ID'])}</td>
+                        <td class="px-4 py-3 text-slate-700">${escapeHtml(row['App Equipment'])}</td>
+                        <td class="px-4 py-3 text-slate-700">${escapeHtml(row['Dashboard Equipment'])}</td>
+                    </tr>`;
+            }).join('');
+
+            els.tableShowingInfo.textContent = `Showing ${rows.length} rows`;
+        }
+
+        // Event Listeners
+        if (els.btnCompare) {
+            els.btnCompare.addEventListener('click', runComparison);
+        }
+
+        if (els.btnRefresh) {
+            els.btnRefresh.addEventListener('click', () => {
+                // Reset state
+                state.appWorkbook = null;
+                state.dashWorkbook = null;
+                state.appData = [];
+                state.dashData = [];
+                state.appHeaders = [];
+                state.dashHeaders = [];
+                state.results = { all: [], mismatch: [], missing: [], extra: [], matched: [], duplicates: [] };
+                state.equipmentBreakdown = [];
+                state.activeTab = 'mismatch';
+
+                // Reset file inputs & UI cards
+                if (els.appFileInput) els.appFileInput.value = '';
+                if (els.dashFileInput) els.dashFileInput.value = '';
+                els.appEmptyState.classList.remove('hidden');
+                els.appLoadedState.classList.add('hidden');
+                els.appBadge.classList.add('hidden');
+                els.appSheetSelectorWrap.classList.add('hidden');
+                els.dashEmptyState.classList.remove('hidden');
+                els.dashLoadedState.classList.add('hidden');
+                els.dashBadge.classList.add('hidden');
+                els.dashSheetSelectorWrap.classList.add('hidden');
+
+                // Reset dropdowns
+                els.appKeyCol.disabled = true;
+                els.appKeyCol.innerHTML = '<option value="">Upload App sheet first...</option>';
+                els.appEquipCol.disabled = true;
+                els.appEquipCol.innerHTML = '<option value="">Upload App sheet first...</option>';
+                els.dashKeyCol.disabled = true;
+                els.dashKeyCol.innerHTML = '<option value="">Upload Dashboard sheet first...</option>';
+                els.dashEquipCol.disabled = true;
+                els.dashEquipCol.innerHTML = '<option value="">Upload Dashboard sheet first...</option>';
+
+                // Reset buttons, search, filters & views
+                els.btnCompare.disabled = true;
+                if (els.searchInput) els.searchInput.value = '';
+                if (els.equipmentFilter) els.equipmentFilter.innerHTML = '<option value="">All Equipment</option>';
+                els.resultsSection.classList.add('hidden');
+                if (els.statusBanner) els.statusBanner.classList.add('hidden');
+                if (els.dailyLogSection) els.dailyLogSection.classList.add('hidden');
+                if (els.mainView) els.mainView.classList.remove('hidden');
+
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                showToast('Page reset successfully', 'info');
+            });
+        }
+
+        if (els.btnOpenDailyLog && els.dailyLogSection && els.mainView) {
+            els.btnOpenDailyLog.addEventListener('click', () => {
+                els.mainView.classList.add('hidden');
+                els.dailyLogSection.classList.remove('hidden');
+                renderDailyLogs();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            });
+        }
+
+        if (els.btnBackToMain && els.dailyLogSection && els.mainView) {
+            els.btnBackToMain.addEventListener('click', () => {
+                els.dailyLogSection.classList.add('hidden');
+                els.mainView.classList.remove('hidden');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            });
+        }
+
+        if (els.btnClearAllLogs) {
+            els.btnClearAllLogs.addEventListener('click', () => {
+                saveDailyLogs([]);
+                renderDailyLogs();
+                showToast('All daily logs cleared', 'info');
+            });
+        }
+
+        document.querySelectorAll('#resultTabs .tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
+        });
+
+        if (els.searchInput) {
+            els.searchInput.addEventListener('input', renderTable);
+        }
+
+        if (els.equipmentFilter) {
+            els.equipmentFilter.addEventListener('change', renderTable);
+        }
+
+        if (els.btnCopyIds) {
+            els.btnCopyIds.addEventListener('click', () => {
+                const rows = getFilteredRows();
+                const uniqueIds = Array.from(new Set(rows.map(r => String(r['ID'] ?? '').trim()).filter(Boolean)));
+                if (uniqueIds.length === 0) {
+                    showToast('No IDs to copy in this tab', 'info');
+                    return;
+                }
+                const text = uniqueIds.join('\n');
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.select();
+                try {
+                    document.execCommand('copy');
+                    showToast(`Copied ${uniqueIds.length} unique IDs!`, 'success');
+                } catch (err) {
+                    showToast('Failed to copy IDs', 'error');
+                }
+                document.body.removeChild(textarea);
+            });
+        }
+    </script>
+</body>
+</html>
